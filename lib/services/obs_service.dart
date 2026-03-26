@@ -16,7 +16,7 @@ class ObsService {
 
   @visibleForTesting
   ObsService.testing(this._obs);
-  
+
   final _connectionController = StreamController<bool>.broadcast();
   Stream<bool> get connectionStream => _connectionController.stream;
   bool get isConnected => _isConnected;
@@ -31,32 +31,43 @@ class ObsService {
   Future<bool> connect(ObsConnectionSettings settings) async {
     if (_isConnectingInternal) return false;
     _isConnectingInternal = true;
-    
-    print('OBS: Connecting to ${settings.host}:${settings.port}...');
+
+    if (kDebugMode) {
+      debugPrint('OBS: Connecting to ${settings.host}:${settings.port}...');
+    }
     _lastSettings = settings;
     _reconnectTimer?.cancel();
     _listenSubscription?.cancel();
-    
+
     try {
       // Close old connection if any
       await _obs?.close();
-      
+
       _obs = await ObsWebSocket.connect(
         'ws://${settings.host}:${settings.port}',
         password: settings.password,
       );
-      
-      print('OBS: WebSocket connected successfully');
-      
+
+      if (kDebugMode) {
+        debugPrint('OBS: Connected to ${settings.host}:${settings.port}');
+      }
+
       // We don't use .listen future directly anymore, we just start it
       // ignore: unawaited_futures
-      _obs?.subscribe(EventSubscription.all).then((_) {
-        print('OBS: listen future completed (connection closed)');
-        _handleDisconnect();
-      }).catchError((e) {
-        print('OBS: Error in listen future: $e');
-        _handleDisconnect();
-      });
+      _obs
+          ?.subscribe(EventSubscription.all)
+          .then((_) {
+            if (kDebugMode) {
+              debugPrint('OBS: Subscribed to all events');
+            }
+            _handleDisconnect();
+          })
+          .catchError((e) {
+            if (kDebugMode) {
+              debugPrint('OBS: Error in listen future: $e');
+            }
+            _handleDisconnect();
+          });
 
       // Simple delay to ensure background tasks are starting
       await Future.delayed(const Duration(milliseconds: 200));
@@ -65,16 +76,20 @@ class ObsService {
       _shouldReconnect = true;
       _isConnectingInternal = false;
       _connectionController.add(true);
-      
+
       return true;
     } catch (e) {
-      print('OBS Connection Error: $e');
+      if (kDebugMode) {
+        debugPrint('OBS Connection Error: $e');
+      }
       _isConnected = false;
       _isConnectingInternal = false;
       _connectionController.add(false);
-      
+
       if (_shouldReconnect) {
-        print('OBS: Will retry in 5s because _shouldReconnect is true');
+        if (kDebugMode) {
+          debugPrint('OBS: Will retry in 5s because _shouldReconnect is true');
+        }
         _startReconnectTimer();
       }
       return false;
@@ -84,11 +99,13 @@ class ObsService {
   void _handleDisconnect() {
     // If we're already disconnected or connecting, don't trigger another reconnect
     if (!_isConnected || _isConnectingInternal) return;
-    
-    print('OBS: Handling disconnect event');
+
+    if (kDebugMode) {
+      debugPrint('OBS: Disconnected from OBS');
+    }
     _isConnected = false;
     _connectionController.add(false);
-    
+
     if (_shouldReconnect) {
       _startReconnectTimer();
     }
@@ -98,7 +115,9 @@ class ObsService {
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(const Duration(seconds: 5), () {
       if (_shouldReconnect && !_isConnected && _lastSettings != null) {
-        print('OBS: Attempting auto-reconnect...');
+        if (kDebugMode) {
+          debugPrint('OBS: Reconnecting...');
+        }
         connect(_lastSettings!);
       }
     });
@@ -117,7 +136,8 @@ class ObsService {
     if (!_isConnected) return [];
     try {
       final response = await _obs?.scenes.getSceneList();
-      return response?.scenes.map((s) => s.sceneName).cast<String>().toList() ?? [];
+      return response?.scenes.map((s) => s.sceneName).cast<String>().toList() ??
+          [];
     } catch (e) {
       _handleDisconnect();
       return [];
