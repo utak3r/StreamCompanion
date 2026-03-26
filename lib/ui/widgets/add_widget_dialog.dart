@@ -24,6 +24,7 @@ class _AddWidgetDialogState extends State<AddWidgetDialog> {
   late WidgetType _type;
   late int _width;
   late int _height;
+  late bool _preserveAspectRatio;
   late String _label;
   late String _selectedAction;
   late String _nameParam;
@@ -46,6 +47,7 @@ class _AddWidgetDialogState extends State<AddWidgetDialog> {
       _type = w.type;
       _width = w.width;
       _height = w.height;
+      _preserveAspectRatio = w.preserveAspectRatio;
       _label = w.data['label'] ?? '';
       _selectedAction = w.data['action'] ?? 'SetCurrentProgramScene';
       _nameParam = w.data['sceneName'] ?? w.data['inputName'] ?? '';
@@ -56,6 +58,7 @@ class _AddWidgetDialogState extends State<AddWidgetDialog> {
       _type = WidgetType.button;
       _width = 1;
       _height = 1;
+      _preserveAspectRatio = false;
       _label = '';
       _selectedAction = 'SetCurrentProgramScene';
       _nameParam = '';
@@ -174,6 +177,13 @@ class _AddWidgetDialogState extends State<AddWidgetDialog> {
                 ),
               ],
             ),
+            if (_type == WidgetType.video)
+              SwitchListTile(
+                title: const Text('Preserve aspect ratio'),
+                value: _preserveAspectRatio,
+                onChanged: (v) => setState(() => _preserveAspectRatio = v),
+                contentPadding: EdgeInsets.zero,
+              ),
             if (_type == WidgetType.button) ...[
               TextFormField(
                 initialValue: _label,
@@ -255,7 +265,7 @@ class _AddWidgetDialogState extends State<AddWidgetDialog> {
           child: const Text('Cancel'),
         ),
         ElevatedButton(
-          onPressed: () {
+          onPressed: () async {
             final data = <String, dynamic>{};
             if (_type == WidgetType.button) {
               data['label'] = _label;
@@ -279,16 +289,28 @@ class _AddWidgetDialogState extends State<AddWidgetDialog> {
               y: widget.y,
               width: _width,
               height: _height,
+              preserveAspectRatio: _preserveAspectRatio,
               data: data,
             );
 
             final provider = context.read<AppProvider>();
-            if (isEditing) {
-              provider.updateGridWidget(newWidget);
-            } else {
-              provider.addGridWidget(newWidget);
+            try {
+              if (isEditing) {
+                await provider.updateGridWidget(newWidget);
+              } else {
+                await provider.addGridWidget(newWidget);
+              }
+              if (mounted) Navigator.pop(context);
+            } catch (e) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(e.toString()),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
             }
-            Navigator.pop(context);
           },
           child: Text(isEditing ? 'Save' : 'Add'),
         ),

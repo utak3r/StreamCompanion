@@ -29,15 +29,16 @@ class DashboardGrid extends StatelessWidget {
     // Map of (col, row) to widget or null
     final Map<String, GridWidget> occupancyMap = {};
     for (var w in widgets) {
-      // TODO: Handle rotation
-      // In portrait, we swap x and y to keep long-side position relative
-      // This is a subject to potential changes.
-      // I'm thinking what to do with widgets for example 2x1 (like video, for instance)
-      // The current implementation will make them 1x2 after rotation.
       int col = isLandscape ? w.x : w.y;
       int row = isLandscape ? w.y : w.x;
-      int wSpan = isLandscape ? w.width : w.height;
-      int hSpan = isLandscape ? w.height : w.width;
+      int wSpan, hSpan;
+      if (isLandscape) {
+        wSpan = w.width;
+        hSpan = w.height;
+      } else {
+        wSpan = w.preserveAspectRatio ? w.width : w.height;
+        hSpan = w.preserveAspectRatio ? w.height : w.width;
+      }
 
       for (int i = 0; i < wSpan; i++) {
         for (int j = 0; j < hSpan; j++) {
@@ -57,8 +58,18 @@ class DashboardGrid extends StatelessWidget {
         if (widgetAtCell != null) {
           if (!processedWidgetIds.contains(widgetAtCell.id)) {
             processedWidgetIds.add(widgetAtCell.id);
-            int wSpan = isLandscape ? widgetAtCell.width : widgetAtCell.height;
-            int hSpan = isLandscape ? widgetAtCell.height : widgetAtCell.width;
+            int wSpan, hSpan;
+            if (isLandscape) {
+              wSpan = widgetAtCell.width;
+              hSpan = widgetAtCell.height;
+            } else {
+              wSpan = widgetAtCell.preserveAspectRatio
+                  ? widgetAtCell.width
+                  : widgetAtCell.height;
+              hSpan = widgetAtCell.preserveAspectRatio
+                  ? widgetAtCell.height
+                  : widgetAtCell.width;
+            }
 
             children.add(
               StaggeredGridTile.count(
