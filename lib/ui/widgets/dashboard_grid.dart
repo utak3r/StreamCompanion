@@ -5,6 +5,7 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import '../../models/grid_widget.dart';
 import '../../providers/app_provider.dart';
 import 'add_widget_dialog.dart';
+import 'obs_button.dart';
 import 'obs_video.dart';
 
 class DashboardGrid extends StatelessWidget {
@@ -15,7 +16,7 @@ class DashboardGrid extends StatelessWidget {
     final provider = context.watch<AppProvider>();
     final orientation = MediaQuery.of(context).orientation;
     final bool isLandscape = orientation == Orientation.landscape;
-    
+
     final longSide = provider.longSide;
     final shortSide = provider.shortSide;
 
@@ -24,11 +25,15 @@ class DashboardGrid extends StatelessWidget {
     final int rows = isLandscape ? shortSide : longSide;
 
     final widgets = provider.gridWidgets;
-    
+
     // Map of (col, row) to widget or null
     final Map<String, GridWidget> occupancyMap = {};
     for (var w in widgets) {
+      // TODO: Handle rotation
       // In portrait, we swap x and y to keep long-side position relative
+      // This is a subject to potential changes.
+      // I'm thinking what to do with widgets for example 2x1 (like video, for instance)
+      // The current implementation will make them 1x2 after rotation.
       int col = isLandscape ? w.x : w.y;
       int row = isLandscape ? w.y : w.x;
       int wSpan = isLandscape ? w.width : w.height;
@@ -54,7 +59,7 @@ class DashboardGrid extends StatelessWidget {
             processedWidgetIds.add(widgetAtCell.id);
             int wSpan = isLandscape ? widgetAtCell.width : widgetAtCell.height;
             int hSpan = isLandscape ? widgetAtCell.height : widgetAtCell.width;
-            
+
             children.add(
               StaggeredGridTile.count(
                 crossAxisCellCount: wSpan,
@@ -67,7 +72,7 @@ class DashboardGrid extends StatelessWidget {
           // Empty cell: calculate corresponding (x_long, y_short) for adding
           int xLong = isLandscape ? c : r;
           int yShort = isLandscape ? r : c;
-          
+
           children.add(
             StaggeredGridTile.count(
               crossAxisCellCount: 1,
@@ -101,7 +106,7 @@ class DashboardGrid extends StatelessWidget {
             if (widget.type == WidgetType.video)
               ObsVideo(widget: widget)
             else
-              _buildButton(context, widget),
+              ObsButton(widget: widget),
             Positioned(
               top: 4,
               right: 4,
@@ -119,45 +124,13 @@ class DashboardGrid extends StatelessWidget {
     );
   }
 
-  Widget _buildButton(BuildContext context, GridWidget widget) {
-    final provider = context.read<AppProvider>();
-    final action = widget.data['action'] as String?;
-    final isMute = action == 'toggleMute' || action == 'ToggleInputMute';
-    
-    return InkWell(
-      onTap: () {
-        if (action == 'setScene' || action == 'SetCurrentProgramScene') {
-          provider.obs.setScene(widget.data['scene'] ?? '');
-        } else if (action == 'toggleMute' || action == 'ToggleInputMute') {
-          provider.obs.toggleInputMute(widget.data['input'] ?? '');
-        }
-      },
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(isMute ? Icons.mic : Icons.touch_app),
-            const SizedBox(height: 4),
-            Text(
-              widget.data['label'] ?? action ?? 'button',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildEmptyCell(BuildContext context, int x, int y) {
     return Card(
       color: Colors.black26,
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: () => _showAddWidgetDialog(context, x, y),
-        child: const Center(
-          child: Icon(Icons.add, color: Colors.white24),
-        ),
+        child: const Center(child: Icon(Icons.add, color: Colors.white24)),
       ),
     );
   }
